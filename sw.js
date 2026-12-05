@@ -1,5 +1,5 @@
 // Lets the game open offline: shows the latest copy from the network when online, the saved copy otherwise.
-const CACHE = 'sudoku-v1';
+const CACHE = 'sudoku-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

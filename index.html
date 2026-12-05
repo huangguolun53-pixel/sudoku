@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku · Daily Puzzle</title>
+<meta name="description" content="A daily Sudoku puzzle plus endless Easy, Medium and Hard games.">
+<meta name="theme-color" content="#18204d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sudoku">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;500;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, crisp puzzle-page — focused, a little playful
+   IDEA: the puzzle page of a printed newspaper, with a highlighter pen
+   PICTURE: the live 9x9 board itself, large, at the top
+   COLOUR and TYPE: white paper, deep indigo ink, highlighter yellow; Lexend digits + Inter
+   LAYOUT: modest title, board + controls side by side (stack under 760px), rules band below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1224);--ink:light-dark(#18204d,#e6e9fb);--soft:light-dark(#5b6290,#9aa2d4);--line:light-dark(#c9cde4,#2c335c);--cell:light-dark(#ffffff,#141a33);--hl:light-dark(#fff3b0,#3b3613);--peer:light-dark(#eef0fa,#1b2244);--same:light-dark(#d9defa,#2b3570);--acc:light-dark(#f2c200,#ffd84a);--err:light-dark(#d6332c,#ff6b63);--user:light-dark(#2f55d4,#8fa8ff);--band:light-dark(#18204d,#070a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+h1,h2{line-height:1.1;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.play{max-width:1040px;margin:0 auto}
+.top{margin-bottom:20px}
+.top h1{font-size:clamp(30px,5vw,44px);font-weight:700}
+.top h1 span{font-family:Lexend,sans-serif;font-weight:300;color:var(--soft);font-size:.55em;margin-inline-start:10px}
+.top p{margin:8px 0 0;color:var(--soft);min-height:1.6em}
+.game{display:grid;grid-template-columns:minmax(0,560px) minmax(320px,1fr);gap:clamp(24px,3vw,44px);align-items:start}
+@media(max-width:900px){.play{max-width:560px}.game{grid-template-columns:minmax(0,1fr)}}
+.board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));aspect-ratio:1;border:3px solid var(--ink);border-radius:6px;overflow:hidden;background:var(--ink);gap:1px;box-shadow:0 14px 40px -18px rgba(24,32,77,.45);user-select:none;touch-action:manipulation}
+.c{background:var(--cell);border:0;padding:0;position:relative;display:grid;place-items:center;font-family:Lexend,sans-serif;font-size:clamp(18px,5.2vw,32px);font-weight:500;color:var(--user);transition:background .12s}
+.c.given{color:var(--ink);font-weight:700}
+.c.br{box-shadow:inset -2px 0 0 var(--ink)}.c.bb{box-shadow:inset 0 -2px 0 var(--ink)}.c.br.bb{box-shadow:inset -2px 0 0 var(--ink),inset 0 -2px 0 var(--ink)}
+.c.peer{background:var(--peer)}.c.same{background:var(--same)}.c.sel{background:var(--hl)}
+.c.bad{color:var(--err)}.c.bad::after{content:"";position:absolute;left:18%;right:18%;bottom:12%;height:2px;background:var(--err);border-radius:2px}
+.c.pop{animation:pop .35s ease}
+@keyframes pop{50%{transform:scale(1.12)}}
+.notes{position:absolute;inset:3px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font-size:clamp(8px,1.6vw,12px);font-weight:300;color:var(--soft);line-height:1}
+.notes i{font-style:normal;display:grid;place-items:center}
+</style>
+<section class="band">
+<div class="play">
+  <div class="top">
+    <h1>Sudoku<span>数独</span></h1>
+    <p id="status">Pick a cell, then enter 1–9.</p>
+  </div>
+  <div class="game">
+    <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
+
+<style>
+.panel{display:flex;flex-direction:column;gap:18px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{flex:1 1 90px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.stat b{display:block;font-family:Lexend,Inter,sans-serif;font-variant-numeric:tabular-nums;font-size:24px;font-weight:500;white-space:nowrap}
+.stat small{color:var(--soft);font-size:13px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.pad button{min-height:52px;border:1px solid var(--line);border-radius:10px;background:var(--cell);font-family:Lexend,sans-serif;font-size:22px;font-weight:500;position:relative}
+.pad button:hover{border-color:var(--ink)}
+.pad button small{position:absolute;top:3px;right:6px;font-size:11px;color:var(--soft);font-weight:300}
+.pad button.done{opacity:.35}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tools button{min-height:56px;border:1px solid var(--line);border-radius:10px;background:transparent;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tools button svg{width:20px;height:20px}
+.tools button[aria-pressed=true]{background:var(--acc);color:#18204d;border-color:var(--acc)}
+.newg{min-height:48px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-size:16px;font-weight:500}
+.keys{font-size:13px;color:var(--soft);margin:0}
+.daily{display:flex;align-items:center;gap:14px;border-radius:12px;padding:12px 14px;background:var(--peer)}
+.daily .fl{flex:none;width:44px;height:44px;border-radius:10px;background:var(--acc);color:#18204d;display:grid;place-items:center;font-family:Lexend,Inter,sans-serif;font-weight:700;font-size:20px;line-height:1}
+.daily b{display:block;font-weight:600}.daily span{color:var(--soft);font-size:14px}
+.win{display:none;border-radius:12px;padding:16px;background:var(--acc);color:#18204d}
+.win.on{display:block;animation:pop .5s ease}
+.win h3{margin:0 0 4px;font-size:20px}
+</style>
+    <div class="panel">
+      <div class="stats">
+        <div class="stat"><small>Time</small><b id="time">00:00</b></div>
+        <div class="stat"><small>Mistakes</small><b id="errs">0</b></div>
+        <div class="stat"><small>Cells left</small><b id="left">0</b></div>
+      </div>
+      <div class="daily" id="daily"></div>
+      <div class="seg" role="group" aria-label="Difficulty">
+        <button data-lv="daily">Daily</button><button data-lv="easy">Easy</button><button data-lv="mid">Medium</button><button data-lv="hard">Hard</button>
+      </div>
+      <div class="win" id="win"><h3>Solved!</h3><div id="winmsg"></div></div>
+      <div class="pad" id="pad"></div>
+      <div class="tools">
+        <button id="bUndo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+        <button id="bErase" aria-label="Erase"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 21-4-4L14 6l6 6-9 9z"/><path d="M11 21h10"/></svg>Erase</button>
+        <button id="bNote" aria-pressed="false" aria-label="Notes mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Notes</button>
+        <button id="bHint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg>Hint</button>
+      </div>
+      <button class="newg" id="bNew">New game</button>
+      <p class="keys">Keyboard: arrows to move · 1–9 to fill · 0 / Delete to erase · N for notes · Ctrl+Z to undo</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<style>
+.rules{background:var(--band);color:#e6e9fb}
+.rules h2{font-size:clamp(26px,4vw,36px);margin-bottom:8px}
+.rules .lead{color:#b4bbe6;max-width:62ch;margin:0 0 28px}
+.rg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media(max-width:820px){.rg{grid-template-columns:minmax(0,1fr)}}
+.rule{border-top:2px solid #3a4386;padding-top:16px}
+.rule svg{width:100%;max-width:220px;height:auto;display:block;margin-bottom:14px}
+.rule h3{margin:0 0 6px;font-size:19px}
+.rule p{margin:0;color:#c7cdf0}
+.tips{margin-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 40px}
+@media(max-width:820px){.tips{grid-template-columns:minmax(0,1fr)}}
+.tips h3{grid-column:1/-1;margin:0 0 4px;font-size:21px}
+.tip{margin:0;color:#c7cdf0}.tip b{color:#ffd84a;font-weight:500}
+</style>
+<section class="band rules">
+<div class="wrap">
+  <h2>How to play Sudoku</h2>
+  <p class="lead">Sudoku is a 9×9 number puzzle split by thick lines into nine 3×3 boxes. Some digits are given at the start; your job is to fill every empty cell using logic alone. No arithmetic needed, just elimination. There are only three rules:</p>
+  <div class="rg" id="rulesFig"></div>
+  <div class="tips">
+    <h3>Beginner techniques</h3>
+    <p class="tip"><b>Last remaining digit:</b> if a cell's row, column and box already contain eight different digits between them, the ninth one is the answer.</p>
+    <p class="tip"><b>Elimination:</b> pick a digit, say 5, and cross out every row and column that already has one. If a box is left with only one cell that can hold a 5, it goes there.</p>
+    <p class="tip"><b>Use notes:</b> when unsure, switch to Notes mode and pencil in the candidates. Once you place a digit, matching notes in the same row, column and box clear automatically.</p>
+    <p class="tip"><b>Start where it's easy:</b> begin with the rows, columns or boxes that have the most givens. Every digit you place opens new clues. A good Sudoku has exactly one solution and never requires guessing.</p>
+  </div>
+</div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const LV={daily:{keep:30,name:'Daily'},easy:{keep:40,name:'Easy'},mid:{keep:32,name:'Medium'},hard:{keep:26,name:'Hard'}};
+let hints=0,rnd=Math.random,day='',sol=[],given=[],val=[],notes=[],sel=-1,noteMode=false,hist=[],errs=0,sec=0,timer=null,lv='easy',done=false;
+const rowOf=i=>Math.floor(i/9),colOf=i=>i%9,boxOf=i=>Math.floor(rowOf(i)/3)*3+Math.floor(colOf(i)/3);
+const peers=i=>{const r=[];for(let j=0;j<81;j++)if(j!==i&&(rowOf(j)===rowOf(i)||colOf(j)===colOf(i)||boxOf(j)===boxOf(i)))r.push(j);return r};
+const PEERS=[...Array(81)].map((_,i)=>peers(i));
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const ok=(g,i,n)=>PEERS[i].every(j=>g[j]!==n);
+function fill(g){const i=g.indexOf(0);if(i<0)return true;for(const n of shuf([1,2,3,4,5,6,7,8,9])){if(ok(g,i,n)){g[i]=n;if(fill(g))return true;g[i]=0}}return false}
+function count(g,lim){let best=-1,bc=10;for(let i=0;i<81;i++)if(!g[i]){let c=0;for(let n=1;n<=9;n++)if(ok(g,i,n))c++;if(c<bc){bc=c;best=i;if(c<2)break}}
+  if(best<0)return 1;let t=0;for(let n=1;n<=9&&t<lim;n++)if(ok(g,best,n)){g[best]=n;t+=count(g,lim-t);g[best]=0}return t}
+function make(keep){const g=Array(81).fill(0);fill(g);sol=g.slice();const p=g.slice();let left=81;
+  for(const i of shuf([...Array(81).keys()])){if(left<=keep)break;const b=p[i];p[i]=0;if(count(p.slice(),2)!==1)p[i]=b;else left--}return p}
+
+function newGame(l){lv=l||lv;day=lv==='daily'?today():'';rnd=day?seedRng('sudoku-'+day):Math.random;const p=make(LV[lv].keep);rnd=Math.random;given=p.map(v=>v>0);val=p.slice();notes=[...Array(81)].map(()=>new Set());
+  hist=[];errs=0;sec=0;hints=0;done=false;sel=val.indexOf(0);$('win').classList.remove('on');clearInterval(timer);timer=setInterval(tick,1000);
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lv===lv));
+  $('status').textContent=day?`Today's puzzle · Pick a cell, then enter 1–9.`:`${LV[lv].name} · Pick a cell, then enter 1–9.`;draw()}
+function tick(){if(document.hidden||done)return;sec++;$('time').textContent=fmt(sec);if(sec%5===0)save()}
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+
+const cells=[];
+for(let i=0;i<81;i++){const b=document.createElement('button');b.className='c';b.setAttribute('role','gridcell');
+  if(colOf(i)%3===2&&colOf(i)<8)b.classList.add('br');if(rowOf(i)%3===2&&rowOf(i)<8)b.classList.add('bb');
+  b.addEventListener('click',()=>{sel=i;draw()});$('board').appendChild(b);cells.push(b)}
+$('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}" aria-label="Enter ${n}">${n}<small></small></button>`).join('')+'<button data-n="0" aria-label="Erase" style="font-size:16px">Clear</button>';
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b)input(+b.dataset.n)});
+
+function conflict(i){const v=val[i];return v&&PEERS[i].some(j=>val[j]===v)}
+function draw(){const sv=sel>=0?val[sel]:0;
+  cells.forEach((c,i)=>{c.className=c.className.replace(/ ?(given|peer|same|sel|bad)/g,'');
+    if(given[i])c.classList.add('given');
+    if(sel>=0&&PEERS[sel].includes(i))c.classList.add('peer');
+    if(sv&&val[i]===sv)c.classList.add('same');
+    if(i===sel)c.classList.add('sel');
+    if(!given[i]&&val[i]&&(val[i]!==sol[i]||conflict(i)))c.classList.add('bad');
+    if(val[i])c.textContent=val[i];
+    else c.innerHTML=notes[i].size?'<span class="notes">'+[1,2,3,4,5,6,7,8,9].map(n=>`<i>${notes[i].has(n)?n:''}</i>`).join('')+'</span>':'';
+    c.setAttribute('aria-label',`Row ${rowOf(i)+1}, column ${colOf(i)+1}, ${val[i]||'empty'}`)});
+  const cnt=Array(10).fill(0);val.forEach((v,i)=>{if(v&&v===sol[i])cnt[v]++});
+  $('pad').querySelectorAll('button').forEach(b=>{const n=+b.dataset.n;if(!n)return;b.classList.toggle('done',cnt[n]>=9);b.querySelector('small').textContent=9-cnt[n]||''});
+  $('left').textContent=val.filter((v,i)=>v!==sol[i]).length;$('errs').textContent=errs;$('time').textContent=fmt(sec);
+  $('bNote').setAttribute('aria-pressed',noteMode);$('bNew').textContent=lv==='daily'?"Restart today's puzzle":'New game';dailyCard();save()}
+
+function snap(){hist.push({val:val.slice(),notes:notes.map(s=>new Set(s))});if(hist.length>200)hist.shift()}
+function input(n){if(done||sel<0||given[sel])return;
+  if(n===0){if(!val[sel]&&!notes[sel].size)return;snap();val[sel]=0;notes[sel].clear();return draw()}
+  if(noteMode&&!val[sel]){snap();notes[sel].has(n)?notes[sel].delete(n):notes[sel].add(n);return draw()}
+  if(val[sel]===n)return;snap();val[sel]=n;notes[sel].clear();
+  if(n!==sol[sel]){errs++;$('status').textContent=`${n} doesn't go here. Check the row, column and box again.`}
+  else{PEERS[sel].forEach(j=>notes[j].delete(n));$('status').textContent='Nice, keep going!';cells[sel].classList.remove('pop');void cells[sel].offsetWidth;cells[sel].classList.add('pop')}
+  draw();check()}
+function check(){if(val.every((v,i)=>v===sol[i])){done=true;clearInterval(timer);
+  const st=load('sdk-stats')||{best:{},days:{}};const pb=st.best[lv];if(!hints&&(!pb||sec<pb))st.best[lv]=sec;
+  if(day&&!st.days[day])st.days[day]={sec,errs};store('sdk-stats',st);showWin(st);dailyCard();save()}}
+function showWin(st){const b=st.best[lv];let m=`Time ${fmt(sec)} · ${errs} mistake${errs===1?'':'s'}`+(hints?` · ${hints} hint${hints===1?'':'s'} (best times count only hint-free games)`:'')+(b?` · best ${LV[lv].name.toLowerCase()} time ${fmt(b)}`:'');
+  if(day)m+=` · streak ${streak(st)} day${streak(st)===1?'':'s'}. A new daily puzzle appears tomorrow.`;
+  $('winmsg').textContent=m;$('win').classList.add('on');$('status').textContent='All correct, well done!'}
+function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function save(){if(sol.length)store('sdk-game',{lv,day,sol,given,val,notes:notes.map(x=>[...x]),errs,sec,hints,done})}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function today(){return ymd(new Date())}
+function seedRng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;
+  return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function streak(st){const d=new Date();if(!st.days[ymd(d)])d.setDate(d.getDate()-1);let n=0;while(st.days[ymd(d)]){n++;d.setDate(d.getDate()-1)}return n}
+function dailyCard(){const st=load('sdk-stats')||{best:{},days:{}},t=today(),r=st.days[t],n=streak(st),d=new Date();
+  const lab=d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+  $('daily').innerHTML=`<div class="fl">${d.getDate()}</div><div><b>Daily puzzle · ${lab}</b><span>${r?`Solved today in ${fmt(r.sec)}`:'Not solved yet today'} · streak ${n} day${n===1?'':'s'}</span></div>`}
+function resume(){const g=load('sdk-game');if(!g||!Array.isArray(g.sol)||g.sol.length!==81||!LV[g.lv])return false;if(g.lv==='daily'&&g.day!==today())return false;
+  ({lv,day,sol,given,val,errs,sec,done}=g);hints=g.hints||0;notes=g.notes.map(a=>new Set(a));hist=[];sel=val.findIndex((v,i)=>!given[i]&&v!==sol[i]);
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lv===lv));clearInterval(timer);
+  if(done)showWin(load('sdk-stats')||{best:{},days:{}});else{timer=setInterval(tick,1000);$('status').textContent='Welcome back, your game is right where you left it.'}
+  draw();return true}
+function hint(){if(done)return;let i=(sel>=0&&!given[sel]&&val[sel]!==sol[sel])?sel:val.findIndex((v,k)=>v!==sol[k]);if(i<0)return;
+  snap();hints++;sel=i;val[i]=sol[i];notes[i].clear();PEERS[i].forEach(j=>notes[j].delete(sol[i]));
+  $('status').textContent=`Hint: row ${rowOf(i)+1}, column ${colOf(i)+1} is ${sol[i]}.`;draw();check()}
+
+$('bUndo').addEventListener('click',()=>{const h=hist.pop();if(!h||done)return;val=h.val;notes=h.notes;draw()});
+$('bErase').addEventListener('click',()=>input(0));
+$('bNote').addEventListener('click',()=>{noteMode=!noteMode;draw()});
+$('bHint').addEventListener('click',hint);
+$('bNew').addEventListener('click',()=>newGame());
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>newGame(b.dataset.lv)));
+document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;
+  const k=e.key;if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z'){e.preventDefault();$('bUndo').click();return}
+  if(/^[1-9]$/.test(k))input(+k);else if(k==='0'||k==='Backspace'||k==='Delete')input(0);
+  else if(k==='n'||k==='N'){noteMode=!noteMode;draw()}
+  else if(k.startsWith('Arrow')){e.preventDefault();if(sel<0)sel=0;const r=rowOf(sel),c=colOf(sel);
+    sel=k==='ArrowUp'?((r+8)%9)*9+c:k==='ArrowDown'?((r+1)%9)*9+c:k==='ArrowLeft'?r*9+(c+8)%9:r*9+(c+1)%9;draw();cells[sel].focus()}});
+
+/* rule diagrams */
+function mini(hl,dup){let s='<svg viewBox="0 0 180 180" role="img">';
+  for(let i=0;i<81;i++){const r=rowOf(i),c=colOf(i),on=hl(r,c);s+=`<rect x="${c*20}" y="${r*20}" width="20" height="20" fill="${on?'#ffd84a':'#1b2350'}" stroke="#3a4386" stroke-width=".6"/>`}
+  for(let k=0;k<=3;k++)s+=`<line x1="${k*60}" y1="0" x2="${k*60}" y2="180" stroke="#e6e9fb" stroke-width="2"/><line x1="0" y1="${k*60}" x2="180" y2="${k*60}" stroke="#e6e9fb" stroke-width="2"/>`;
+  dup.forEach(([r,c,n])=>s+=`<text x="${c*20+10}" y="${r*20+15}" text-anchor="middle" font-family="Lexend,Inter,Arial,sans-serif" font-size="13" font-weight="700" fill="#18204d">${n}</text>`);return s+'</svg>'}
+const R=[
+ {t:'Each row holds 1–9 once',d:'The nine cells across must contain every digit from 1 to 9, with no repeats.',f:mini(r=>r===3,[[3,0,7],[3,1,2],[3,2,9],[3,3,4],[3,4,1],[3,5,8],[3,6,5],[3,7,3],[3,8,6]])},
+ {t:'Each column holds 1–9 once',d:'The same goes for the nine cells down: one of each digit, no repeats.',f:mini((r,c)=>c===4,[[0,4,5],[1,4,3],[2,4,8],[3,4,1],[4,4,9],[5,4,2],[6,4,6],[7,4,7],[8,4,4]])},
+ {t:'Each box holds 1–9 once',d:'Every 3×3 box outlined by thick lines must also contain each digit from 1 to 9 exactly once.',f:mini((r,c)=>r>=6&&c<3,[[6,0,4],[6,1,9],[6,2,2],[7,0,1],[7,1,6],[7,2,8],[8,0,3],[8,1,7],[8,2,5]])}];
+$('rulesFig').innerHTML=R.map(x=>`<div class="rule">${x.f}<h3>${x.t}</h3><p>${x.d}</p></div>`).join('');
+
+if(!resume())newGame('daily');
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else if(lv==='daily'&&day!==today())newGame('daily')});
+}
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
